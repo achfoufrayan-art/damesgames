@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Pro Checkers | VS Bot • 1VS1 • Difficulty</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        /* ---------- GLOBAL ANIMATIONS ---------- */
+        @keyframes fadeInScale {
+            0% { opacity: 0; transform: scale(0.96); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        @keyframes pulseGlow {
+            0% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0.4); }
+            70% { box-shadow: 0 0 0 12px rgba(255, 215, 0, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0); }
+        }
+
+        @keyframes boardGlow {
+            0% { filter: drop-shadow(0 0 2px gold); }
+            50% { filter: drop-shadow(0 0 12px #ffb347); }
+            100% { filter: drop-shadow(0 0 2px gold); }
+        }
+
+        @keyframes winnerPop {
+            0% { transform: scale(0.8); opacity: 0; }
+            80% { transform: scale(1.05); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Page 1 (mode selection) background: back.png */
+        .page-selector {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: url('back.png') center/cover no-repeat, linear-gradient(145deg, #f5efe6, #e8dfd3);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            transition: opacity 0.5s ease, visibility 0s 0s;
+        }
+
+        .page-selector.hide {
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.5s ease, visibility 0s 0.5s;
+        }
+
+        /* Page 2 (game) background: back2.png */
+        .page-game {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: url('back2.png') center/cover no-repeat, linear-gradient(135deg, #2c3e4e, #1a2a36);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.5s ease, visibility 0s 0.5s;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .page-game.active {
+            opacity: 1;
+            visibility: visible;
+            transition: opacity 0.5s ease, visibility 0s 0s;
+        }
+
+        /* Mode selection card */
+        .mode-card {
+            background: rgba(255, 245, 235, 0.92);
+            backdrop-filter: blur(12px);
+            border-radius: 72px;
+            padding: 48px 40px;
+            text-align: center;
+            box-shadow: 0 30px 45px rgba(0,0,0,0.3), inset 0 1px 2px rgba(255,255,240,0.8);
+            border: 1px solid rgba(255,215,150,0.6);
+            width: 90%;
+            max-width: 520px;
+            animation: fadeInScale 0.6s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+        }
+
+        .mode-card h1 {
+            font-family: 'Segoe UI', 'Poppins', system-ui;
+            font-size: 3rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #c9a03d, #8b5e2c);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 15px;
+            letter-spacing: 2px;
+        }
+
+        .mode-card p {
+            font-size: 1.1rem;
+            color: #3e2a1f;
+            margin-bottom: 40px;
+            font-weight: 500;
+        }
+
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 24px;
+            justify-content: center;
+        }
+
+        .mode-btn {
+            background: linear-gradient(120deg, #f5e7d3, #ecd9bf);
+            border: none;
+            padding: 14px 32px;
+            border-radius: 60px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #5a3a1f;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 7px 0 #b87c4b;
+            width: 180px;
+            font-family: inherit;
+        }
+
+        .mode-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 3px 0 #b87c4b;
+        }
+
+        .mode-btn.bot {
+            background: linear-gradient(120deg, #d4af7a, #c2924b);
+            color: white;
+            text-shadow: 0 1px 2px black;
+        }
+
+        .mode-btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.02);
+            box-shadow: 0 9px 0 #b87c4b;
+        }
+
+        /* Game container */
+        .game-container {
+            background: rgba(30, 30, 35, 0.75);
+            backdrop-filter: blur(12px);
+            border-radius: 64px;
+            padding: 20px 28px 28px;
+            box-shadow: 0 25px 45px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.15);
+            border: 1px solid rgba(255,215,150,0.4);
+            animation: fadeInScale 0.5s ease-out;
+        }
+
+        .board-wrapper {
+            background: #2c1a0c;
+            border-radius: 28px;
+            padding: 18px;
+            box-shadow: inset 0 0 0 2px #e9c891, 0 20px 35px rgba(0,0,0,0.4);
+            transition: all 0.3s;
+        }
+
+        .board-wrapper:hover {
+            animation: boardGlow 1.2s infinite;
+        }
+
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border-radius: 20px;
+            box-shadow: 0 12px 28px rgba(0,0,0,0.5);
+            cursor: pointer;
+            transition: transform 0.1s ease;
+        }
+        canvas:active {
+            transform: scale(0.99);
+        }
+
+        .info-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 24px;
+            padding: 12px 24px;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(12px);
+            border-radius: 60px;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .turn-indicator {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            background: #0a121c;
+            padding: 6px 20px;
+            border-radius: 60px;
+        }
+
+        .turn-badge {
+            font-weight: 700;
+            font-size: 1.1rem;
+            background: #2e3b3e;
+            padding: 5px 16px;
+            border-radius: 40px;
+            color: #f5e7d9;
+        }
+
+        .turn-color {
+            width: 40px;
+            height: 40px;
+            border-radius: 40px;
+            background: white;
+            box-shadow: 0 0 0 2px gold;
+            transition: all 0.2s;
+            animation: pulseGlow 2s infinite;
+        }
+
+        .turn-color.red-turn {
+            background: #c0392b;
+        }
+
+        .winner-message {
+            font-size: 1.3rem;
+            font-weight: bold;
+            background: linear-gradient(135deg, #ffd966, #ffb347);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            animation: winnerPop 0.4s ease-out;
+        }
+
+        button {
+            background: linear-gradient(120deg, #2c5a2e, #1e3a1e);
+            border: none;
+            padding: 8px 24px;
+            border-radius: 40px;
+            font-weight: bold;
+            font-size: 0.9rem;
+            color: #f9f2cf;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            box-shadow: 0 4px 0 #0a2a0a;
+        }
+
+        button:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #0a2a0a;
+        }
+
+        button:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.05);
+            box-shadow: 0 6px 0 #0a2a0a;
+        }
+
+        .back-menu-btn {
+            background: linear-gradient(120deg, #7f5539, #9c6e42);
+            box-shadow: 0 4px 0 #4a2e1a;
+        }
+
+        /* Difficulty selector (appears only in bot mode) */
+        .difficulty-selector {
+            display: flex;
+            gap: 12px;
+            background: rgba(0,0,0,0.4);
+            padding: 6px 16px;
+            border-radius: 48px;
+            backdrop-filter: blur(4px);
+        }
+        .difficulty-btn {
+            background: #2c3e2f;
+            box-shadow: 0 2px 0 #1a2a1a;
+            padding: 6px 16px;
+            font-size: 0.8rem;
+        }
+        .difficulty-btn.active {
+            background: #c9a03d;
+            color: #1f2a0e;
+            box-shadow: 0 0 8px gold;
+        }
+
+        @media (max-width: 560px) {
+            .mode-btn { width: 140px; font-size: 1.2rem; padding: 10px 16px; }
+            .mode-card h1 { font-size: 2.2rem; }
+            .turn-badge { font-size: 0.8rem; }
+            .difficulty-btn { padding: 4px 10px; font-size: 0.7rem; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- PAGE 1: MODE SELECTION -->
+<div id="pageSelector" class="page-selector">
+    <div class="mode-card">
+        <h1>♔ PRO CHECKERS ♚</h1>
+        <p>choose your battle</p>
+        <div class="button-group">
+            <button class="mode-btn bot" id="vsBotBtn">🤖 VS BOT</button>
+            <button class="mode-btn" id="vsHumanBtn">👥 1 VS 1</button>
+        </div>
+    </div>
+</div>
+
+<!-- PAGE 2: GAME ARENA -->
+<div id="pageGame" class="page-game">
+    <div class="game-container">
+        <div class="board-wrapper">
+            <canvas id="checkersCanvas" width="560" height="560"></canvas>
+        </div>
+        <div class="info-panel">
+            <div class="turn-indicator">
+                <div class="turn-badge">TURN</div>
+                <div class="turn-color" id="turnLight"></div>
+            </div>
+            <div id="winnerMsg" class="winner-message"></div>
+            <div id="difficultyPanel" style="display: none;" class="difficulty-selector">
+                <button data-diff="easy" class="difficulty-btn">🌿 FACILE</button>
+                <button data-diff="normal" class="difficulty-btn active">⚙️ NORMAL</button>
+                <button data-diff="hard" class="difficulty-btn">🔥 DIFFICILE</button>
+            </div>
+            <div style="display: flex; gap: 12px;">
+                <button id="resetGameBtn">⟳ NEW GAME</button>
+                <button id="menuBtn" class="back-menu-btn">🏠 MENU</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function(){
+        // ---------- GAME CONSTANTS ----------
+        const BOARD_SIZE = 8;
+        const SQUARE_SIZE = 70;
+        const EMPTY = 0;
+        const WHITE_MAN = 1;
+        const WHITE_KING = 2;
+        const RED_MAN = 3;
+        const RED_KING = 4;
+
+        // DOM
+        const canvas = document.getElementById('checkersCanvas');
+        const ctx = canvas.getContext('2d');
+        const turnLight = document.getElementById('turnLight');
+        const winnerDiv = document.getElementById('winnerMsg');
+        const pageSelector = document.getElementById('pageSelector');
+        const pageGame = document.getElementById('pageGame');
+        const vsBotBtn = document.getElementById('vsBotBtn');
+        const vsHumanBtn = document.getElementById('vsHumanBtn');
+        const resetBtn = document.getElementById('resetGameBtn');
+        const menuBtn = document.getElementById('menuBtn');
+        const difficultyPanel = document.getElementById('difficultyPanel');
+        
+        // Game state
+        let board = Array(BOARD_SIZE).fill().map(() => Array(BOARD_SIZE).fill(EMPTY));
+        let currentTurn = WHITE_MAN;   // white always starts
+        let selectedRow = null, selectedCol = null;
+        let validMoves = new Map();     
+        let gameActive = true;
+        let winner = null;
+        let gameMode = 'human';         // 'human' or 'bot'
+        let botDifficulty = 'normal';    // 'easy', 'normal', 'hard'
+        let botThinking = false;
+
+        // ---------- HELPERS ----------
+        function isWhitePiece(piece) { return piece === WHITE_MAN || piece === WHITE_KING; }
+        function isRedPiece(piece) { return piece === RED_MAN || piece === RED_KING; }
+        function isKing(piece) { return piece === WHITE_KING || piece === RED_KING; }
+
+        // Get all possible moves for a piece (without mandatory filter)
+        function getPieceMoves(row, col) {
+            const piece = board[row][col];
+            if(piece === EMPTY) return new Map();
+            const moves = new Map();
+            const directions = [];
+            const isWhite = isWhitePiece(piece);
+            const isKingPiece = isKing(piece);
+
+            if(isWhite || isKingPiece) directions.push([-1,-1], [-1,1]);
+            if(!isWhite || isKingPiece) directions.push([1,-1], [1,1]);
+
+            // simple moves
+            for(let [dr, dc] of directions){
+                const nr = row+dr, nc = col+dc;
+                if(nr>=0 && nr<BOARD_SIZE && nc>=0 && nc<BOARD_SIZE && board[nr][nc] === EMPTY){
+                    moves.set(`${nr},${nc}`, []);
+                }
+            }
+            // jumps
+            for(let [dr, dc] of directions){
+                const mr = row+dr, mc = col+dc;
+                const lr = row+2*dr, lc = col+2*dc;
+                if(lr>=0 && lr<BOARD_SIZE && lc>=0 && lc<BOARD_SIZE){
+                    const mid = board[mr][mc];
+                    if(mid !== EMPTY){
+                        const midWhite = isWhitePiece(mid);
+                        if(midWhite !== isWhite){
+                            if(board[lr][lc] === EMPTY){
+                                moves.set(`${lr},${lc}`, [{r:mr, c:mc}]);
+                            }
+                        }
+                    }
+                }
+            }
+            return moves;
+        }
+
+        // Filter moves: keep only captures if any capture exists
+        function filterMandatoryCaptures(movesMap){
+            let hasCapture = false;
+            for(let moveMap of movesMap.values()){
+                for(let caps of moveMap.values()){
+                    if(caps.length > 0) { hasCapture = true; break; }
+                }
+                if(hasCapture) break;
+            }
+            if(!hasCapture) return movesMap;
+            const filtered = new Map();
+            for(let [pieceKey, moveMap] of movesMap.entries()){
+                const filteredMoves = new Map();
+                for(let [endKey, caps] of moveMap.entries()){
+                    if(caps.length > 0) filteredMoves.set(endKey, caps);
+                }
+                if(filteredMoves.size > 0) filtered.set(pieceKey, filteredMoves);
+            }
+            return filtered;
+        }
+
+        // Get all valid moves for current player, optionally for a specific piece
+        function getAllValidMoves(forRow=null, forCol=null){
+            const all = new Map();
+            const isWhiteTurn = (currentTurn === WHITE_MAN || currentTurn === WHITE_KING);
+            for(let i=0; i<BOARD_SIZE; i++){
+                for(let j=0; j<BOARD_SIZE; j++){
+                    const p = board[i][j];
+                    if(p !== EMPTY){
+                        const pieceWhite = isWhitePiece(p);
+                        if((isWhiteTurn && pieceWhite) || (!isWhiteTurn && !pieceWhite)){
+                            if(forRow !== null && forCol !== null && (i!==forRow || j!==forCol)) continue;
+                            const moves = getPieceMoves(i,j);
+                            if(moves.size > 0) all.set(`${i},${j}`, moves);
+                        }
+                    }
+                }
+            }
+            return filterMandatoryCaptures(all);
+        }
+
+        function hasAnyLegalMove() { return getAllValidMoves().size > 0; }
+
+        // Apply move (start->end) with captured pieces
+        function applyMove(startRow, startCol, endRow, endCol, capturedPieces){
+            const piece = board[startRow][startCol];
+            if(piece === EMPTY) return false;
+            board[endRow][endCol] = piece;
+            board[startRow][startCol] = EMPTY;
+            for(let cap of capturedPieces) board[cap.r][cap.c] = EMPTY;
+            // promotion
+            if(piece === WHITE_MAN && endRow === 0) board[endRow][endCol] = WHITE_KING;
+            if(piece === RED_MAN && endRow === BOARD_SIZE-1) board[endRow][endCol] = RED_KING;
+            return true;
+        }
+
+        // Switch turn / check winner
+        function finishTurn(extraKeepTurn = false){
+            if(!extraKeepTurn){
+                currentTurn = (currentTurn === WHITE_MAN || currentTurn === WHITE_KING) ? RED_MAN : WHITE_MAN;
+                updateTurnLight();
+            }
+            // win check
+            let whiteExists=false, redExists=false;
+            for(let i=0;i<BOARD_SIZE;i++) for(let j=0;j<BOARD_SIZE;j++){
+                const p=board[i][j];
+                if(p===WHITE_MAN||p===WHITE_KING) whiteExists=true;
+                if(p===RED_MAN||p===RED_KING) redExists=true;
+            }
+            if(!whiteExists){ gameActive=false; winner="RED VICTORY!"; winnerDiv.innerText=winner; return; }
+            if(!redExists){ gameActive=false; winner="WHITE VICTORY!"; winnerDiv.innerText=winner; return; }
+            if(!hasAnyLegalMove()){
+                gameActive=false;
+                const loserMsg = (currentTurn===WHITE_MAN||currentTurn===WHITE_KING) ? "RED WINS (no moves)" : "WHITE WINS (no moves)";
+                winner=loserMsg; winnerDiv.innerText=loserMsg;
+            }
+            // If game mode bot and it's red's turn (bot) and game active, trigger bot move
+            if(gameActive && gameMode === 'bot' && (currentTurn === RED_MAN || currentTurn === RED_KING) && !botThinking){
+                setTimeout(() => botMove(), 150);
+            }
+        }
+
+        // Execute a move from selected to target
+        function attemptMove(targetRow, targetCol){
+            if(!gameActive) return false;
+            if(selectedRow===null || selectedCol===null) return false;
+            const validForPiece = getAllValidMoves(selectedRow, selectedCol);
+            const pieceMoves = validForPiece.get(`${selectedRow},${selectedCol}`);
+            if(!pieceMoves) return false;
+            const moveData = pieceMoves.get(`${targetRow},${targetCol}`);
+            if(!moveData) return false;
+
+            const captured = moveData;
+            applyMove(selectedRow, selectedCol, targetRow, targetCol, captured);
+            // multi-jump possibility after capture
+            let extraTurn = false;
+            if(captured.length > 0){
+                const afterMoves = getPieceMoves(targetRow, targetCol);
+                let hasMoreCapture = false;
+                for(let caps of afterMoves.values()) if(caps.length>0){ hasMoreCapture=true; break; }
+                if(hasMoreCapture){
+                    extraTurn = true;
+                    selectedRow = targetRow;
+                    selectedCol = targetCol;
+                    const newValid = new Map();
+                    const newPieceMoves = getPieceMoves(selectedRow, selectedCol);
+                    const forced = new Map();
+                    for(let [endKey, caps] of newPieceMoves.entries()){
+                        if(caps.length>0) forced.set(endKey, caps);
+                    }
+                    validMoves.clear();
+                    if(forced.size > 0){
+                        const pieceMap = new Map();
+                        pieceMap.set(`${selectedRow},${selectedCol}`, forced);
+                        validMoves = pieceMap;
+                        drawBoard();
+                        return true;
+                    } else { extraTurn = false; }
+                }
+            }
+            if(!extraTurn){
+                selectedRow = null; selectedCol = null;
+                validMoves.clear();
+                finishTurn(false);
+            }
+            drawBoard();
+            return true;
+        }
+
+        // ----- BOT WITH DIFFICULTY -----
+        function evaluateMove(piecePos, endKey, captured, endRow, endCol){
+            // score heuristic for hard difficulty
+            let score = 0;
+            // captured pieces: each gives 10 points
+            score += captured.length * 10;
+            // promotion: moving to last row (king) for red
+            const piece = board[parseInt(piecePos.split(',')[0])][parseInt(piecePos.split(',')[1])];
+            if(piece === RED_MAN && endRow === BOARD_SIZE-1) score += 5;
+            // prefer central columns (2-5)
+            if(endCol >= 2 && endCol <= 5) score += 1;
+            // slight randomness to avoid deterministic
+            score += Math.random() * 0.1;
+            return score;
+        }
+
+        function botMove(){
+            if(!gameActive) return;
+            if(gameMode !== 'bot') return;
+            if(currentTurn !== RED_MAN && currentTurn !== RED_KING) return;
+            if(botThinking) return;
+            botThinking = true;
+            
+            const allMoves = getAllValidMoves();
+            if(allMoves.size === 0){
+                botThinking=false;
+                finishTurn(false);
+                drawBoard();
+                return;
+            }
+            
+            let candidates = []; // {piecePos, endKey, caps, endRow, endCol}
+            for(let [piecePos, moveMap] of allMoves.entries()){
+                for(let [endKey, caps] of moveMap.entries()){
+                    const [er, ec] = endKey.split(',').map(Number);
+                    candidates.push({ piecePos, endKey, caps, endRow: er, endCol: ec });
+                }
+            }
+            
+            if(candidates.length === 0){ botThinking=false; return; }
+            
+            let chosen = null;
+            if(botDifficulty === 'easy'){
+                // random among all
+                const rand = Math.floor(Math.random() * candidates.length);
+                chosen = candidates[rand];
+            } 
+            else if(botDifficulty === 'normal'){
+                // prioritize captures, then random
+                const captureMoves = candidates.filter(c => c.caps.length > 0);
+                if(captureMoves.length > 0){
+                    const rand = Math.floor(Math.random() * captureMoves.length);
+                    chosen = captureMoves[rand];
+                } else {
+                    const rand = Math.floor(Math.random() * candidates.length);
+                    chosen = candidates[rand];
+                }
+            }
+            else { // hard: heuristic score
+                let bestScore = -Infinity;
+                for(let cand of candidates){
+                    let score = evaluateMove(cand.piecePos, cand.endKey, cand.caps, cand.endRow, cand.endCol);
+                    if(score > bestScore){
+                        bestScore = score;
+                        chosen = cand;
+                    }
+                }
+            }
+            
+            if(chosen){
+                const [sr, sc] = chosen.piecePos.split(',').map(Number);
+                const [er, ec] = chosen.endKey.split(',').map(Number);
+                selectedRow = sr; selectedCol = sc;
+                attemptMove(er, ec);
+                selectedRow = null; selectedCol = null;
+                validMoves.clear();
+                drawBoard();
+            }
+            botThinking = false;
+        }
+
+        // ----- UI & drawing -----
+        function updateTurnLight(){
+            const isWhite = (currentTurn === WHITE_MAN || currentTurn === WHITE_KING);
+            const lightDiv = document.querySelector('.turn-color');
+            if(isWhite){
+                lightDiv.className = "turn-color";
+                lightDiv.style.background = "#f9f3e2";
+            } else {
+                lightDiv.className = "turn-color red-turn";
+                lightDiv.style.background = "#c0392b";
+            }
+        }
+
+        function drawBoard(){
+            if(!ctx) return;
+            for(let row=0; row<BOARD_SIZE; row++){
+                for(let col=0; col<BOARD_SIZE; col++){
+                    const x=col*SQUARE_SIZE, y=row*SQUARE_SIZE;
+                    const isDark = (row+col)%2 === 1;
+                    ctx.fillStyle = isDark ? "#b58863" : "#f0d9b5";
+                    ctx.fillRect(x,y,SQUARE_SIZE,SQUARE_SIZE);
+                    if(selectedRow===row && selectedCol===col && gameActive){
+                        ctx.fillStyle = "rgba(80,210,80,0.5)";
+                        ctx.fillRect(x,y,SQUARE_SIZE,SQUARE_SIZE);
+                    }
+                    // hints
+                    if(validMoves.size && selectedRow!==null && selectedCol!==null){
+                        const pieceKey = `${selectedRow},${selectedCol}`;
+                        const moveMap = validMoves.get(pieceKey);
+                        if(moveMap && moveMap.has(`${row},${col}`)){
+                            ctx.beginPath();
+                            ctx.arc(x+SQUARE_SIZE/2, y+SQUARE_SIZE/2, SQUARE_SIZE*0.2, 0, 2*Math.PI);
+                            ctx.fillStyle = "#ffdd99cc";
+                            ctx.fill();
+                        }
+                    }
+                }
+            }
+            // pieces
+            for(let row=0;row<BOARD_SIZE;row++){
+                for(let col=0;col<BOARD_SIZE;col++){
+                    const p = board[row][col];
+                    if(p===EMPTY) continue;
+                    const cx = col*SQUARE_SIZE + SQUARE_SIZE/2;
+                    const cy = row*SQUARE_SIZE + SQUARE_SIZE/2;
+                    const rad = SQUARE_SIZE*0.36;
+                    const isWhite = (p===WHITE_MAN || p===WHITE_KING);
+                    ctx.beginPath();
+                    ctx.arc(cx,cy,rad,0,2*Math.PI);
+                    ctx.fillStyle = isWhite ? "#ffffff" : "#c5221e";
+                    ctx.fill();
+                    ctx.strokeStyle = "#2c1e12";
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                    if(p===WHITE_KING || p===RED_KING){
+                        ctx.font = `${SQUARE_SIZE*0.44}px "Segoe UI"`;
+                        ctx.fillStyle = "#FFD966";
+                        ctx.shadowBlur = 2;
+                        ctx.fillText("♔", cx-12, cy+11);
+                        ctx.fillStyle = "#F0B27A";
+                        ctx.fillText("♔", cx-13, cy+10);
+                        ctx.shadowBlur = 0;
+                    }
+                }
+            }
+        }
+
+        // ----- Game Initialization -----
+        function initBoardGame(){
+            for(let i=0;i<BOARD_SIZE;i++) for(let j=0;j<BOARD_SIZE;j++) board[i][j]=EMPTY;
+            for(let row=0;row<3;row++) for(let col=0;col<BOARD_SIZE;col++) if((row+col)%2===1) board[row][col]=RED_MAN;
+            for(let row=5;row<8;row++) for(let col=0;col<BOARD_SIZE;col++) if((row+col)%2===1) board[row][col]=WHITE_MAN;
+            currentTurn = WHITE_MAN;
+            selectedRow = null;
+            selectedCol = null;
+            validMoves.clear();
+            gameActive = true;
+            winner = null;
+            winnerDiv.innerText = "";
+            updateTurnLight();
+            drawBoard();
+        }
+
+        function resetGame(){
+            initBoardGame();
+            if(gameMode === 'bot' && (currentTurn === RED_MAN || currentTurn === RED_KING)){
+                setTimeout(() => botMove(), 200);
+            }
+        }
+
+        // UI difficulty buttons
+        function bindDifficultyButtons(){
+            document.querySelectorAll('.difficulty-btn').forEach(btn => {
+                btn.removeEventListener('click', diffHandler);
+                btn.addEventListener('click', diffHandler);
+            });
+        }
+        function diffHandler(e){
+            const diff = e.currentTarget.getAttribute('data-diff');
+            if(diff === 'easy') botDifficulty = 'easy';
+            else if(diff === 'normal') botDifficulty = 'normal';
+            else if(diff === 'hard') botDifficulty = 'hard';
+            document.querySelectorAll('.difficulty-btn').forEach(btn => btn.classList.remove('active'));
+            e.currentTarget.classList.add('active');
+            // optional: restart game to apply new difficulty style
+            if(gameMode === 'bot' && gameActive){
+                resetGame();
+            }
+        }
+
+        // Mode switching
+        function setMode(mode){
+            gameMode = mode;
+            initBoardGame();
+            if(mode === 'bot'){
+                difficultyPanel.style.display = 'flex';
+                bindDifficultyButtons();
+                // ensure difficulty state shows active
+                document.querySelectorAll('.difficulty-btn').forEach(btn => {
+                    if(btn.getAttribute('data-diff') === botDifficulty) btn.classList.add('active');
+                    else btn.classList.remove('active');
+                });
+            } else {
+                difficultyPanel.style.display = 'none';
+            }
+            pageSelector.classList.add('hide');
+            pageGame.classList.add('active');
+            if(gameMode === 'bot' && (currentTurn === RED_MAN || currentTurn === RED_KING)){
+                setTimeout(() => botMove(), 300);
+            }
+        }
+
+        function backToMenu(){
+            pageSelector.classList.remove('hide');
+            pageGame.classList.remove('active');
+            gameActive = false;
+            botThinking = false;
+        }
+
+        // Event handlers
+        function handleCanvasClick(e){
+            if(!gameActive) return;
+            if(gameMode === 'bot'){
+                const isWhiteTurn = (currentTurn === WHITE_MAN || currentTurn === WHITE_KING);
+                if(!isWhiteTurn) return;
+            }
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width/rect.width;
+            const scaleY = canvas.height/rect.height;
+            const mouseX = (e.clientX - rect.left)*scaleX;
+            const mouseY = (e.clientY - rect.top)*scaleY;
+            const col = Math.floor(mouseX/SQUARE_SIZE);
+            const row = Math.floor(mouseY/SQUARE_SIZE);
+            if(row<0 || row>=BOARD_SIZE || col<0 || col>=BOARD_SIZE) return;
+            if(selectedRow === null){
+                const piece = board[row][col];
+                if(piece !== EMPTY){
+                    const isWhiteTurn = (currentTurn === WHITE_MAN || currentTurn === WHITE_KING);
+                    if((isWhiteTurn && isWhitePiece(piece)) || (!isWhiteTurn && isRedPiece(piece))){
+                        const movesForPiece = getAllValidMoves(row,col);
+                        if(movesForPiece.size > 0){
+                            selectedRow = row; selectedCol = col;
+                            validMoves = movesForPiece;
+                            drawBoard();
+                        }
+                    }
+                }
+            } else {
+                attemptMove(row, col);
+                drawBoard();
+            }
+        }
+
+        canvas.addEventListener('click', handleCanvasClick);
+        vsBotBtn.addEventListener('click', ()=>{ setMode('bot'); });
+        vsHumanBtn.addEventListener('click', ()=>{ setMode('human'); });
+        resetBtn.addEventListener('click', ()=>{ resetGame(); });
+        menuBtn.addEventListener('click', ()=>{ backToMenu(); });
+
+        initBoardGame();
+    })();
+</script>
+</body>
+</html>
